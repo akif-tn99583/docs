@@ -1,0 +1,106 @@
+{
+  "service" : {
+    "service_type" : "car",
+    "service_option" : "xl",
+    "booking_type" : "one_way",
+    "service_category" : "ride",
+    "trip_type" : "inner_city",
+    "schedule_type" : "on_demand"
+  },
+  "trip_details" : {
+    "trip_id" : "1234",
+    "client_trip_request_id" : "b03dc30f-eaa4-44ee-9460-f68c41300cc8",
+    "trip_search_id" : "b03dc30f-eaa4-44ee-9460-f68c41300bb1",
+    "batch_number" : "1",
+    "seat_capacity" : "4",
+    "display_name" : "XL_INTERCITY_CAR",
+    "description" : "Standard ride",
+    "tags" : [ "Faster" ],
+    "bidding_enabled" : false
+  },
+  "fare" : {
+    "actual_suggested_fare" : 2665.0,
+    "suggested_fare" : 2664.0,
+    "offered_fare" : 2664.0,
+    "max_fare" : 2932.0,
+    "min_fare" : 2399.0,
+    "increase_steps" : "%",
+    "decrease_steps" : "%",
+    "currency" : "BDT"
+  },
+  "user" : {
+    "participant_id" : "781473024756609024",
+    "full_name" : "Dummy User",
+    "mobile_number" : "+8800000000000",
+    "profile_picture_path" : null,
+    "rating" : 0.0,
+    "current_latitude" : 23.794181,
+    "current_longitude" : 90.415588,
+    "bidding_enabled" : true,
+    "user_preference" : {
+      "auto_accept" : false,
+      "preferred_fare" : 2664.0,
+      "preferred_fare_currency" : "BDT"
+    }
+  },
+  "drivers" : [ ],
+  "pickup" : {
+    "latitude" : 23.794181,
+    "longitude" : 90.415588,
+    "address" : "string",
+    "category" : "home",
+    "source" : "search",
+    "accuracy" : "string",
+    "geocode_name" : "string",
+    "place_id" : "string",
+    "stoppage_order" : null
+  },
+  "drop" : {
+    "latitude" : 23.789715,
+    "longitude" : 91.414161,
+    "address" : "string",
+    "category" : "home",
+    "source" : "search",
+    "accuracy" : "string",
+    "geocode_name" : "string",
+    "place_id" : "string",
+    "stoppage_order" : null
+  },
+  "destination" : {
+    "latitude" : 23.809256,
+    "longitude" : 90.421372,
+    "address" : "string",
+    "category" : "home",
+    "source" : "search",
+    "accuracy" : "string",
+    "geocode_name" : "string",
+    "place_id" : "string",
+    "stoppage_order" : null
+  },
+  "stoppages" : [ {
+    "latitude" : 23.800756,
+    "longitude" : 90.423003,
+    "address" : "string",
+    "category" : "home",
+    "source" : "search",
+    "accuracy" : "string",
+    "geocode_name" : "string",
+    "place_id" : "string",
+    "stoppage_order" : 1
+  }, {
+    "latitude" : 23.805703,
+    "longitude" : 90.421844,
+    "address" : "string",
+    "category" : "home",
+    "source" : "search",
+    "accuracy" : "string",
+    "geocode_name" : "string",
+    "place_id" : "string",
+    "stoppage_order" : 2
+  } ],
+  "bidding_config" : {
+    "session_timeout_minutes" : 10,
+    "participant_timeout_seconds" : 30,
+    "max_counter_bids" : 10
+  }
+}

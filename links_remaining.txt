@@ -1,0 +1,16 @@
+https://docs.google.com/document/d/1S380FdAot1t7MXGJ1P4BfuxTLslXTTnEljQy7iLo8ig/edit?tab=t.0#heading=h.thlrz6ftc14a
+
+
+https://eng.lyft.com/a-new-real-time-map-matching-algorithm-at-lyft-da593ab7b006
+
+https://engineering.grab.com/pharos-searching-nearby-drivers-on-road-network-at-scale
+
+https://engineering.grab.com/using-real-world-patterns-to-improve-matching
+
+https://www.uber.com/en-BD/blog/driver-profiles/
+
+https://www.uber.com/en-BD/blog/fulfillment-platform-rearchitecture
+
+https://www.uber.com/en-BD/blog/tech-stack-part-one-foundation/
+
+https://highscalability.com/how-uber-scales-their-real-time-market-platform/

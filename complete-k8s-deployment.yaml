@@ -1,0 +1,669 @@
+# ==============================================================================
+# Complete Kubernetes Deployment: Bidding Service + WebSocket Service + Kafka
+# ==============================================================================
+
+---
+# Namespace for the entire application
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bidding-app
+  labels:
+    name: bidding-app
+
+---
+# ==============================================================================
+# SHARED INFRASTRUCTURE: PostgreSQL
+# ==============================================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: bidding-app
+type: Opaque
+data:
+  # Base64 encoded: postgres / biddingpass123
+  username: cG9zdGdyZXM=
+  password: YmlkZGluZ3Bhc3MxMjM=
+  database: YmlkZGluZ3NlcnZpY2U=
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: bidding-app
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: database
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: password
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: bidding-app
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: bidding-app
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+
+---
+# ==============================================================================
+# SHARED INFRASTRUCTURE: Redis
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: bidding-app
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7.2-alpine
+        ports:
+        - containerPort: 6379
+        args: ["redis-server", "--appendonly", "yes"]
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+      volumes:
+      - name: redis-data
+        persistentVolumeClaim:
+          claimName: redis-pvc
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-pvc
+  namespace: bidding-app
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: bidding-app
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+# ==============================================================================
+# MESSAGE BROKER: Kafka
+# ==============================================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: bidding-app
+  labels:
+    app: kafka
+spec:
+  serviceName: kafka-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+      - name: kafka
+        image: apache/kafka:latest
+        ports:
+        - containerPort: 9092
+          name: plaintext
+        - containerPort: 29092
+          name: internal
+        - containerPort: 29093
+          name: controller
+        env:
+        - name: KAFKA_NODE_ID
+          value: "1"
+        - name: KAFKA_PROCESS_ROLES
+          value: "broker,controller"
+        - name: KAFKA_LISTENERS
+          value: "PLAINTEXT://:29092,CONTROLLER://:29093,PLAINTEXT_HOST://:9092"
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: "PLAINTEXT://kafka.bidding-app.svc.cluster.local:29092,PLAINTEXT_HOST://localhost:9092"
+        - name: KAFKA_CONTROLLER_LISTENER_NAMES
+          value: "CONTROLLER"
+        - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+          value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+        - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+          value: "1@kafka.bidding-app.svc.cluster.local:29093"
+        - name: KAFKA_INTER_BROKER_LISTENER_NAME
+          value: "PLAINTEXT"
+        - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS
+          value: "0"
+        - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+          value: "true"
+        volumeMounts:
+        - name: kafka-data
+          mountPath: /var/lib/kafka/data
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+  volumeClaimTemplates:
+  - metadata:
+      name: kafka-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 10Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-headless
+  namespace: bidding-app
+spec:
+  clusterIP: None
+  selector:
+    app: kafka
+  ports:
+  - port: 29092
+    name: internal
+  - port: 29093
+    name: controller
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: bidding-app
+spec:
+  selector:
+    app: kafka
+  ports:
+  - port: 29092
+    targetPort: 29092
+    name: internal
+  - port: 9092
+    targetPort: 9092
+    name: external
+
+---
+# ==============================================================================
+# BUSINESS SERVICE: Bidding Service
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bidding-service-config
+  namespace: bidding-app
+data:
+  SPRING_PROFILES_ACTIVE: "k8s"
+  SPRING_SERVER_PORT: "8088"
+  
+  # Database
+  SPRING_POSTGRES_HOST: "postgres.bidding-app.svc.cluster.local"
+  SPRING_POSTGRES_PORT: "5432"
+  SPRING_POSTGRES_DB: "biddingservice"
+  
+  # Redis
+  SPRING_REDIS_HOST: "redis.bidding-app.svc.cluster.local"
+  SPRING_REDIS_PORT: "6379"
+  
+  # Kafka
+  SPRING_KAFKA_HOST: "kafka.bidding-app.svc.cluster.local"
+  SPRING_KAFKA_PORT: "29092"
+  SPRING_KAFKA_CONSUMER_GROUP_ID: "bidding-service-group"
+  
+  # gRPC
+  SPRING_GRPC_SERVER_PORT: "9098"
+  
+  # Logging
+  LOGGING_LEVEL_ROOT: "INFO"
+  LOGGING_LEVEL_COM_TECHNONEXT: "DEBUG"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bidding-service-secret
+  namespace: bidding-app
+type: Opaque
+data:
+  # Base64 encoded values
+  SPRING_POSTGRES_USER: cG9zdGdyZXM=  # postgres
+  SPRING_POSTGRES_PASSWORD: YmlkZGluZ3Bhc3MxMjM=  # biddingpass123
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bidding-service
+  namespace: bidding-app
+  labels:
+    app: bidding-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bidding-service
+  template:
+    metadata:
+      labels:
+        app: bidding-service
+        version: v1
+    spec:
+      containers:
+      - name: bidding-service
+        image: bidding-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8088
+          name: http
+        - containerPort: 9098
+          name: grpc
+        
+        envFrom:
+        - configMapRef:
+            name: bidding-service-config
+        - secretRef:
+            name: bidding-service-secret
+        
+        resources:
+          requests:
+            memory: "768Mi"
+            cpu: "500m"
+          limits:
+            memory: "1.5Gi"
+            cpu: "1000m"
+        
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8088
+          initialDelaySeconds: 90
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8088
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8088
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 12
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bidding-service
+  namespace: bidding-app
+  labels:
+    app: bidding-service
+spec:
+  selector:
+    app: bidding-service
+  ports:
+  - port: 8088
+    targetPort: 8088
+    name: http
+  - port: 9098
+    targetPort: 9098
+    name: grpc
+
+---
+# ==============================================================================
+# GATEWAY SERVICE: WebSocket Service  
+# ==============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: websocket-service-config
+  namespace: bidding-app
+data:
+  SPRING_PROFILES_ACTIVE: "k8s"
+  SPRING_APPLICATION_NAME: "web_socket_service"
+  SPRING_SERVER_PORT: "8094"
+  
+  # Kafka
+  SPRING_KAFKA_HOST: "kafka.bidding-app.svc.cluster.local"
+  SPRING_KAFKA_PORT: "29092"
+  
+  # Logging
+  LOGGING_LEVEL_ROOT: "INFO"
+  LOGGING_LEVEL_COM_TECHNONEXT: "DEBUG"
+  
+  # Actuator
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,metrics,prometheus"
+  MANAGEMENT_SERVER_PORT: "8095"
+  
+  # WebSocket
+  WEBSOCKET_ALLOWED_ORIGINS: "*"
+  WEBSOCKET_MAX_CONNECTIONS_PER_USER: "5"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: websocket-service
+  namespace: bidding-app
+  labels:
+    app: websocket-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: websocket-service
+  template:
+    metadata:
+      labels:
+        app: websocket-service
+        version: v1
+    spec:
+      containers:
+      - name: websocket-service
+        image: websocket-gateway:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8094
+          name: websocket
+        - containerPort: 8095
+          name: management
+        
+        envFrom:
+        - configMapRef:
+            name: websocket-service-config
+        
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: 8095
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: 8095
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8095
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: websocket-service
+  namespace: bidding-app
+  labels:
+    app: websocket-service
+spec:
+  selector:
+    app: websocket-service
+  ports:
+  - port: 8094
+    targetPort: 8094
+    name: websocket
+  - port: 8095
+    targetPort: 8095
+    name: management
+
+---
+# ==============================================================================
+# EXTERNAL ACCESS: Load Balancers
+# ==============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: bidding-service-external
+  namespace: bidding-app
+  labels:
+    app: bidding-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: bidding-service
+  ports:
+  - port: 8088
+    targetPort: 8088
+    name: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: websocket-service-external
+  namespace: bidding-app
+  labels:
+    app: websocket-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: websocket-service
+  ports:
+  - port: 8094
+    targetPort: 8094
+    name: websocket
+
+---
+# ==============================================================================
+# MONITORING: Kafka UI
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-ui
+  namespace: bidding-app
+  labels:
+    app: kafka-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-ui
+  template:
+    metadata:
+      labels:
+        app: kafka-ui
+    spec:
+      containers:
+      - name: kafka-ui
+        image: provectuslabs/kafka-ui:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: KAFKA_CLUSTERS_0_NAME
+          value: "bidding-cluster"
+        - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
+          value: "kafka.bidding-app.svc.cluster.local:29092"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "200m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-ui
+  namespace: bidding-app
+spec:
+  type: LoadBalancer
+  selector:
+    app: kafka-ui
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+
+---
+# ==============================================================================
+# MONITORING: ServiceMonitors for Prometheus
+# ==============================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: bidding-service-metrics
+  namespace: bidding-app
+  labels:
+    app: bidding-service
+spec:
+  selector:
+    matchLabels:
+      app: bidding-service
+  endpoints:
+  - port: http
+    path: /actuator/prometheus
+    interval: 30s
+
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: websocket-service-metrics
+  namespace: bidding-app
+  labels:
+    app: websocket-service
+spec:
+  selector:
+    matchLabels:
+      app: websocket-service
+  endpoints:
+  - port: management
+    path: /actuator/prometheus
+    interval: 30s

@@ -1,0 +1,19 @@
+Went through multiple online blogs and sources to get an understanding of how to efficiently design a driver ranking service.
+
+Got some likely answers like 
+	- Uber uses disco(dispatch) 
+	- Lyft uses map-matching
+	- grab uses cost matrix
+	- Ola uses buyer pick model with linear programming and Max flow min cut with solving assignment problem
+
+Optimal assignment is basically min weight bipartite matching(assignment problem) which is solved using KM algo(hungarian algo).
+	- time complexity is 
+		- if m is no. of driver-passengers then O(m^3)
+		- if n is no. of nodes in road network, then cost matrix runs in O(m*n*logn) using djikstra
+		
+		
+Current Flow:
+        - would probably be a service that serves in a event-driven architecture 
+	- it would ingest a list of drivers and rank them
+	- in future this would function as a recommendation engine as it will consider different metrics 
+	  and make and educated guess whether the driver is properly suited for the rider

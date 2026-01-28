@@ -1,0 +1,15 @@
+https://www.geeksforgeeks.org/how-uber-finds-nearby-drivers-at-1-million-requests-per-second/
+
+https://medium.com/@tejaswaroop2310/uber-trip-match-making-algorithm-ef59db65eb7b
+
+https://eng.lyft.com/a-new-real-time-map-matching-algorithm-at-lyft-da593ab7b006
+
+https://www.grab.com/sg/inside-grab/stories/matching-driver-partners-and-riders-allocation/#:~:text=Grab%20pinpoints%20the%20location%20of,we%20did%20into%20geohashing%20tech.)
+
+https://engineering.grab.com/pharos-searching-nearby-drivers-on-road-network-at-scale
+
+https://engineering.grab.com/using-real-world-patterns-to-improve-matching
+
+https://medium.com/@dp76070/ola-trip-matchmaking-algorithm-6fc8b3105a98
+
+https://www.geeksforgeeks.org/k-nearest-neighbours/
